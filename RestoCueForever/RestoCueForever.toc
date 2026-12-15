@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: RestoCue Forever
+## Title-zhCN: 恢复萨满提示
+## Notes: Water Shield, Riptide and Mana Tide cues for Restoration shamans on WoW Forever.
+## Notes-zhCN: 水之护盾、激流和法力之潮图腾提示。
+## Author: ufolyx-niper
+## Version: 0.1.2
+## SavedVariablesPerCharacter: RestoCueForeverDB, RestoCueForeverLog
+Text.lua
+Core.lua
+Cooldown.lua
+Display.lua
+Widgets.lua
+Options.lua
+Record.lua
+Main.lua
