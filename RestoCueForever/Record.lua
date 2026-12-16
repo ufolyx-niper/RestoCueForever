@@ -3,7 +3,7 @@
 local _, ns = ...
 local T = ns.T
 local SCENES = { "world", "party", "raid", "boss" }
-local READS = { "qActive", "qObject", "qZero", "qGrey", "qMana" }
+local READS = { "qActive", "qObject", "qZero", "qGrey", "qMana", "qShield" }
 local RESULTS = { { "ok", "rOk" }, { "secret", "rSecret" }, { "nil", "rNil" }, { "error", "rError" }, { "missing", "rMissing" } }
 
 function ns.LoadLog(saved)
@@ -37,6 +37,8 @@ function ns.RecordSample()
     local scene, id = Scene(), ns.known.riptide
     local _, mana = ns.Read(UnitPower, "player", 0)
     Count(scene, "qMana", mana)
+    local _, shield = ns.Read(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, ns.ranks.shield[1])
+    Count(scene, "qShield", shield)
     if not id then return end
     local active, how = ns.ActiveMark(id)
     Count(scene, "qActive", how)
@@ -67,7 +69,8 @@ function ns.StatusLines()
     for _, key in ipairs({ "shield", "riptide", "tide" }) do
         Add(T[key], ns.known[key] and T.learned or T.notLearned, not ns.known[key])
     end
-    Check(T.stShield, h.shield)
+    if h.shield == nil then Add(T.stShield, T.waiting)
+    else Add(T.stShield, (h.shield and T.yes or T.no) .. "  [" .. ns.Display.ShieldProbe() .. "]", not h.shield) end
     Check(T.stCount, h.count)
     Check(T.stMana, h.mana)
     Check(T.stCooldown, h.grey)

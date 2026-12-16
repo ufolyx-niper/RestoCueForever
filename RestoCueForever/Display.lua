@@ -53,9 +53,50 @@ end
 
 ------------------------------------------------------------------ Water Shield
 
--- The game shows one aura button while the shield is up and none while it is missing. Nothing is read back.
--- Present: the button carries the icon and the number of globes. Missing: the container shrinks to 1 px, and the glowing
--- icon behind the clip frame at its right edge comes into view.
+-- Two separate aura containers on the same spot, so that a fault in one cannot take the other with it. Nothing is read back.
+-- Missing: the container holds one empty button. It is 61 px wide while the shield is up and 1 px while it is missing; the
+-- glowing icon behind the clip frame at its right edge is then in view.
+-- Present: the button carries the icon and the number of globes.
+-- Both cells are hidden while they are built and shown afterwards: the container takes up its events when it is shown.
+local W, H = SMALL + 2 * PAD + 1, SMALL + 2 * PAD
+
+local function ShieldCell(row, level, dress)
+    local cell = Cell(row, "shield", GUARDED)
+    cell:Hide()
+    cell:SetFrameLevel(row:GetFrameLevel() + level)
+    local box = CreateFrame("AuraContainer", nil, cell, "CustomAuraContainerTemplate")
+    box:SetPoint("TOPLEFT", cell, "TOPLEFT", -PAD, PAD)
+    box:AddAuraGroup("water-shield", "HELPFUL", {
+        candidateFilters = { includeSpellIDs = { [ns.ranks.shield[1]] = true } },
+        maxFrameCount = 1,
+        layout = { elementWidth = W, elementHeight = H },
+        initializeFrame = function(button)
+            button:SetSize(W, H)
+            button:SetMouseClickEnabled(false)
+            button:EnableMouseMotion(false)
+            if dress then dress(button) end
+        end,
+    })
+    box:SetUnit("player")
+    box:SetEnabled(true)
+    cell.box = box
+    return cell
+end
+
+local function BuildMissing(row)
+    local cell = ShieldCell(row, 1)
+    local clip = CreateFrame("Frame", nil, cell, GUARDED)
+    clip:SetFrameLevel(cell:GetFrameLevel() + 1)
+    clip:SetClipsChildren(true)
+    clip:SetPoint("TOPLEFT", cell.box, "TOPRIGHT", -1, 0)
+    clip:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", PAD, -PAD)
+    local missing = CreateFrame("Frame", nil, clip, GUARDED)
+    missing:SetAllPoints(cell)
+    Art(missing, "shield")
+    Glow(missing, SMALL)
+    return cell
+end
+
 local function Globes(button, icon)
     local layer = CreateFrame("Frame", nil, button)
     layer:SetAllPoints(icon)
@@ -74,41 +115,35 @@ local function Globes(button, icon)
     button:SetApplicationCount(text, options)
 end
 
+local function BuildPresent(row)
+    return ShieldCell(row, 10, function(button)
+        local icon = button:CreateTexture(nil, "ARTWORK")
+        icon:SetPoint("TOPLEFT", button, "TOPLEFT", PAD, -PAD)
+        icon:SetSize(SMALL, SMALL)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        icon:SetTexture(ns.Icon("shield"))
+        if not pcall(Globes, button, icon) then D.health.count = false end      -- the game makes several buttons at once
+    end)
+end
+
 local function BuildShield(row)
-    C_AddOns.LoadAddOn("Blizzard_AuraContainer")
-    local cell = Cell(row, "shield", GUARDED)
-    cell:SetAlpha(0)
-    local w, h = SMALL + 2 * PAD + 1, SMALL + 2 * PAD
-    local box = CreateFrame("AuraContainer", nil, cell, "CustomAuraContainerTemplate")
-    box:SetPoint("TOPLEFT", cell, "TOPLEFT", -PAD, PAD)
-    box:AddAuraGroup("water-shield", "HELPFUL", {
-        candidateFilters = { includeSpellIDs = { [ns.ranks.shield[1]] = true } },
-        maxFrameCount = 1,
-        layout = { elementWidth = w, elementHeight = h },
-        initializeFrame = function(button)
-            button:SetSize(w, h)
-            button:SetMouseClickEnabled(false)
-            button:EnableMouseMotion(false)
-            local icon = button:CreateTexture(nil, "ARTWORK")
-            icon:SetPoint("TOPLEFT", button, "TOPLEFT", PAD, -PAD)
-            icon:SetSize(SMALL, SMALL)
-            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            icon:SetTexture(ns.Icon("shield"))
-            D.health.count = pcall(Globes, button, icon)
-        end,
-    })
-    box:SetUnit("player")
-    box:SetEnabled(true)
-    local clip = CreateFrame("Frame", nil, cell, GUARDED)
-    clip:SetFrameLevel(cell:GetFrameLevel() + 1)
-    clip:SetClipsChildren(true)
-    clip:SetPoint("TOPLEFT", box, "TOPRIGHT", -1, 0)
-    clip:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", PAD, -PAD)
-    local missing = CreateFrame("Frame", nil, clip, GUARDED)
-    missing:SetAllPoints(cell)
-    Art(missing, "shield")
-    Glow(missing, SMALL)
-    return cell
+    pcall(C_AddOns.LoadAddOn, "Blizzard_AuraContainer")
+    local ok, cell = pcall(BuildMissing, row)
+    D.missing, D.health.shield = ok and cell or nil, ok
+    D.health.count = true
+    ok, cell = pcall(BuildPresent, row)
+    D.present = ok and cell or nil
+    if not ok then D.health.count = false end
+end
+
+-- For the status page: shown or not, and both container widths ("s" when protected).
+function D.ShieldProbe()
+    local function Width(cell)
+        if not cell then return "-" end
+        local w, how = ns.Read(cell.box.GetWidth, cell.box)
+        return how == "secret" and "s" or type(w) == "number" and tostring(math.floor(w + 0.5)) or "?"
+    end
+    return (D.health.shieldOn and "on" or "off") .. " " .. Width(D.missing) .. " " .. Width(D.present)
 end
 
 ------------------------------------------------------------------ Riptide
@@ -222,7 +257,7 @@ end
 ------------------------------------------------------------------ the row
 
 local row, mover, pending
-local shieldFailed = false
+local shieldTried = false
 
 local function Place(f)
     local s = ns.db.scale / 100
@@ -243,10 +278,10 @@ function D.Layout()
         row:EnableMouse(false)
         D.row, D.riptide, D.tide = row, BuildRiptide(row), BuildTide(row)
     end
-    if not D.shield and not shieldFailed and ns.known.shield then
-        local ok, cell = pcall(BuildShield, row)
-        if ok then D.shield = cell else shieldFailed = true; ns.Say(ns.T.stShield .. ": " .. ns.T.no) end
-        D.health.shield = ok
+    if not shieldTried and ns.known.shield then
+        shieldTried = true
+        BuildShield(row)
+        if not D.health.shield then ns.Say(ns.T.stShield .. ": " .. ns.T.no) end
     end
     D.riptide.art:SetTexture(ns.Icon("riptide"))
     D.tide.art:SetTexture(ns.Icon("tide"))
@@ -281,14 +316,15 @@ end
 
 function D.Refresh()
     if not row then return end
-    if D.shield then
-        local quiet = not ns.inCombat and ns.Read(IsResting) == true
-        D.shield:SetAlpha(Wanted("shield") and not quiet and 1 or 0)
-    end
     D.riptide:SetShown(Wanted("riptide") and ns.inCombat == true)
     D.tide:SetShown(Wanted("tide") and ns.inCombat == true)
     Sweep(D.riptide)
     D.Tick()
+    local quiet = not ns.inCombat and ns.Read(IsResting) == true
+    local on = Wanted("shield") and not quiet
+    D.health.shieldOn = on
+    if D.missing then pcall(D.missing.SetShown, D.missing, on) end
+    if D.present then pcall(D.present.SetShown, D.present, on) end
 end
 
 ------------------------------------------------------------------ moving the row

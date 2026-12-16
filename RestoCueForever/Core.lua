@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Saved settings, guarded reads, known spells.
 local _, ns = ...
-ns.version = "0.1.2"
+ns.version = "0.1.3"
 
 ns.defaults = {
     enabled = true, shield = true, riptide = true, tide = true, record = true,

@@ -1,4 +1,4 @@
-# RestoCue Forever 0.1.2
+# RestoCue Forever 0.1.3
 
 RestoCue Forever 是一款仅适用于 WoW Forever 的恢复萨满插件，提供水之护盾、激流和法力之潮图腾三项提醒。
 
@@ -12,7 +12,7 @@ RestoCue Forever 是一款仅适用于 WoW Forever 的恢复萨满插件，提�
 
 ### 手动安装
 
-1. 从[正式版本页](https://github.com/ufolyx-niper/RestoCueForever/releases/latest)下载 `RestoCueForever-0.1.2-forever.zip`。
+1. 从[正式版本页](https://github.com/ufolyx-niper/RestoCueForever/releases/latest)下载 `RestoCueForever-0.1.3-forever.zip`。
 2. 解压后，将 `RestoCueForever` 文件夹放入 `_forever_/Interface/AddOns/`。
 3. 重启游戏。
 
@@ -67,11 +67,9 @@ RestoCue Forever 是一款仅适用于 WoW Forever 的恢复萨满插件，提�
 
 ## 实测状态
 
-已完成离线测试。以下三项显示尚未在游戏内实测。
-
-- 水之护盾缺失时的发光提醒
-- 水之护盾剩余球数的准确性
-- 副本内的冷却状态和倒数显示
+- 激流和法力之潮图腾的提醒已在团队副本中正常显示。
+- 水之护盾缺失提醒与剩余球数图标的显示仍待 0.1.3 游戏内确认。
+- 其余功能仅完成离线测试。
 
 ## 已知局限
 

@@ -62,6 +62,7 @@ ns.T = {
     qZero = "冷却是否结束",
     qGrey = "灰度显示",
     qMana = "蓝量",
+    qShield = "水盾",
     pageCues = "提醒",
     pageLook = "外观与位置",
     pageStatus = "状态",
